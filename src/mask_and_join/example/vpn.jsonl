@@ -1,0 +1,5 @@
+{"ts": "2031-03-03T07:58:11Z", "user": "mira.elm@example.org", "client_ip": "192.0.2.14", "result": "connected"}
+{"ts": "2031-03-03T08:02:40Z", "user": "jonas.oak@example.org", "client_ip": "192.0.2.77", "result": "connected"}
+{"ts": "2031-03-03T21:14:03Z", "user": "tova.birch@example.org", "client_ip": "203.0.113.50", "result": "refused"}
+{"ts": "2031-03-03T21:14:31Z", "user": "Tova.Birch@example.org", "client_ip": "::ffff:203.0.113.50", "result": "connected", "note": "Tova called from +1-555-0142"}
+{"ts": "2031-03-03T21:20:00Z", "user": "tova.birch", "client_ip": "203.0.113.50", "result": "connected"}

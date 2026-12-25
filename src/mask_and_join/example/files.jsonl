@@ -1,0 +1,5 @@
+{"when": "2031-03-03T09:10:00Z", "actor": {"email": "mira.elm@example.org", "name": "Mira Elm"}, "device": {"name": "LAPTOP-MIRA"}, "action": "read", "path": "/finance/plan.xlsx"}
+{"when": "2031-03-03T22:16:12+01:00", "actor": {"email": "TOVA.BIRCH@EXAMPLE.ORG", "name": "Tova Birch"}, "device": {"name": "tova-home.example.org."}, "action": "download", "size": 48211932, "path": "/hr/salaries.csv"}
+{"when": "2031-03-03T21:18:40Z", "actor": {"email": "tova.birch@example.org", "name": "Tova Birch"}, "device": {"name": "tova-home.example.org"}, "action": "download", "size": 9120044, "path": "/hr/reviews-tova.birch.zip"}
+{"when": "2031-03-03T21:19:02Z", "actor": {"email": "tova.birch@example.org", "name": "Tova Birch"}, "device": {"name": "tova-home.example.org"}, "action": "shared with jonas.oak@example.org"}
+{"when": "2031-03-03T21:19:30Z", "actor": {"email": "tova.birch@example.org"

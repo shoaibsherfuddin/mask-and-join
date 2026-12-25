@@ -1,0 +1,11 @@
+__pycache__/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+.DS_Store
+.hypothesis/
+
+# Keys and masked logs made while trying it
+case-*/

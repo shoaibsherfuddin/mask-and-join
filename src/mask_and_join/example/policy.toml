@@ -1,0 +1,15 @@
+# What may leave. A field that is not listed here is dropped, whatever it contains.
+# Values with the same `as` join across files, even if the fields have different names.
+
+[vpn]
+time = { from = "ts", as = "time" }
+person = { from = "user", as = "email" }
+address = { from = "client_ip", as = "ip" }
+result = { from = "result", as = "choice", values = ["connected", "refused"] }
+
+[files]
+time = { from = "when", as = "time" }
+person = { from = "actor.email", as = "email" }
+host = { from = "device.name", as = "host" }
+action = { from = "action", as = "choice", values = ["read", "download", "delete"] }
+bytes = { from = "size", as = "number", min = 0, max = 1_000_000_000_000, optional = true }
