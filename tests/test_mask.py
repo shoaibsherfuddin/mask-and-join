@@ -83,6 +83,7 @@ KEY = Key(b"k" * 32)
         (b'{"n": NaN}', "not valid JSON"),
         (b'{"n": 1, "n": 2}', "a field appears twice"),
         (b'{"x": {"n": 1, "n": 2}}', "a field appears twice"),
+        (b'{"n": 1e999}', "not a number in the allowed range"),
         (b'{"n": 11}', "not a number in the allowed range"),
         (b'{"n": true}', "not a number in the allowed range"),
         (b'{"n": "5"}', "not a number in the allowed range"),
@@ -107,9 +108,25 @@ def test_what_cannot_be_handled_safely_is_refused(line, reason):
 
 def test_a_missing_field_is_refused_unless_it_is_optional():
     policy = parse_policy('[s]\na = { from = "x.y", as = "id" }')["s"]
-    for line in (b"{}", b'{"x": 1}', b'{"x": {"y": null}}'):
+    for line in (b"{}", b'{"x": null}', b'{"x": {"y": null}}'):
         assert policy.apply(line, KEY)[1].reason == "missing"
     assert POLICY["s"].apply(b"{}", KEY) == ({}, None)
+
+
+@pytest.mark.parametrize("optional", ["true", "false"])
+def test_a_field_in_an_unexpected_place_is_refused_even_if_it_is_optional(optional):
+    text = f'[s]\na = {{ from = "x.y.z", as = "id", optional = {optional} }}'
+    policy = parse_policy(text)["s"]
+    for line in (b'{"x": "tova-pc"}', b'{"x": 0}', b'{"x": [{"y": 1}]}', b'{"x": {"y": false}}'):
+        row, problem = policy.apply(line, KEY)
+        assert row is None and problem.field == "a"
+        assert problem.reason == "not inside an object"
+
+
+def test_an_optional_field_may_be_absent_at_every_level():
+    policy = parse_policy('[s]\na = { from = "x.y", as = "id", optional = true }')["s"]
+    for line in (b"{}", b'{"x": null}', b'{"x": {}}', b'{"x": {"y": null}}'):
+        assert policy.apply(line, KEY) == ({}, None)
 
 
 def test_kinds_are_kept_apart():
@@ -175,6 +192,10 @@ def test_a_failure_leaves_no_partial_output(tmp_path):
         ('[s]\na = { from = "a", as = "choice" }', "values"),
         ('[s]\na = { from = "a", as = "choice", values = [1] }', "values"),
         ('[s]\na = { from = "a", as = "number" }', "min and max"),
+        ('[s]\na = { from = "a", as = "number", min = 0, max = inf }', "finite"),
+        ('[s]\na = { from = "a", as = "number", min = -inf, max = 0 }', "finite"),
+        ('[s]\na = { from = "a", as = "number", min = nan, max = nan }', "finite"),
+        ('[s]\na = { from = "a", as = "number", min = 0, max = 1e999 }', "finite"),
         ('[s]\na = { from = "a", as = "id", values = ["x"] }', "unknown setting values"),
         ('["../s"]\na = { from = "a", as = "id" }', "source name"),
         ('[quarantine]\na = { from = "a", as = "id" }', "source name"),

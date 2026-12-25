@@ -1,6 +1,7 @@
 """The command line. No message repeats an argument, a path or a value from a log."""
 
 import argparse
+import signal
 import sys
 import traceback
 from collections.abc import Sequence
@@ -54,7 +55,13 @@ def run(args: argparse.Namespace) -> int:
     return 1 if any(count.quarantined for count in counts.values()) else 0
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def interrupt(*_: object) -> None:
+    """Stops at the first Ctrl-C. A second one must not disturb the cleaning up."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    raise KeyboardInterrupt
+
+
+def guarded(argv: Sequence[str] | None) -> int:
     try:
         return run(arguments(argv))
     except (CaseError, PolicyError) as error:
@@ -66,3 +73,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         for frame in traceback.extract_tb(error.__traceback__):
             print(f"  {Path(frame.filename).name}:{frame.lineno}", file=sys.stderr)
     return 2
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    if signal.getsignal(signal.SIGINT) is signal.default_int_handler:
+        signal.signal(signal.SIGINT, interrupt)
+    try:
+        return guarded(argv)
+    except KeyboardInterrupt:  # Its traceback would include the error it interrupted.
+        print("interrupted", file=sys.stderr)
+        return 130

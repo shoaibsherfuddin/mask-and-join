@@ -20,9 +20,10 @@ In quarantine, by line and reason only:
   files line 5: record, not valid JSON
 
 The same log masked for a second case shares 0 names with it.
-With a list of 64 possible addresses, somebody without the key explains
-  2 of 2 addresses hidden by a plain SHA-256
-  0 of 3 names from this tool
+Somebody with this program and a list of 64 possible addresses explains
+  2 of 2 plain SHA-256 hashes
+  0 of 3 names from this tool, without the key
+  3 of 3 names from this tool, with the key
 ```
 
 In [the original logs](src/mask_and_join/example) this person's address is written three ways (`tova.birch@…`, `Tova.Birch@…`, `TOVA.BIRCH@…`), the IP address two ways and the computer name two ways. They still join. All people and logs are invented. Your names will differ, because every run of the demo makes new keys.
@@ -46,7 +47,7 @@ vpn: 4 masked, 1 in quarantine
 files: 3 masked, 2 in quarantine
 ```
 
-The exit code is 0 if every record was masked, 1 if some are in quarantine and 2 if nothing was written.
+The exit code is 0 if every record was masked, 1 if some are in quarantine and 2 if nothing was written. Ctrl-C prints only `interrupted` and exits with 130. (In the first moment, while Python itself is still starting, it shows Python's own message, but no log has been opened by then.) The output folder gets its name at the very end, so if it is there, it is complete.
 
 ## The policy decides what leaves
 
@@ -66,15 +67,15 @@ bytes = { from = "size", as = "number", min = 0, max = 1_000_000_000_000, option
 | `id` | A pseudonym of the exact text |
 | `time` | The time in UTC. A time without a zone is refused |
 | `choice` | The text, if it is one of the listed `values` |
-| `number` | The number, if it lies between `min` and `max` |
+| `number` | The number, if it lies between `min` and `max`, which must both be finite |
 
-If one listed field does not fit, the **whole record** goes to quarantine. The quarantine names the source, the line, the field and a fixed reason, never the value. You look it up in the original.
+If one listed field does not fit, the **whole record** goes to quarantine. An optional field may be absent or `null`. But if `actor` is suddenly a text, a field from `actor.email` does not fit, optional or not. The quarantine names the source, the line, the field and a fixed reason, never the value. You look it up in the original.
 
 ## How it works
 
 A pseudonym is HMAC-SHA256 from Python's standard library over the kind and the value, cut to 100 bits. The key is 32 random bytes in the case folder, and only you can read it. A new case has a new key, so its names cannot be compared with an older one.
 
-**Why not a plain hash?** Because identifiers are easy to list. Whoever has the staff directory can hash every address in it and compare, as the demo does.
+**Why not a plain hash?** Because identifiers are easy to list. Whoever has the staff directory can hash every address in it and compare, as the demo does. Against this tool the same list is worth nothing without the key, and explains every name with it.
 
 **Why no table of names?** A table could translate names back, which is handy, but it is a second copy of everything you wanted to protect. The price: this tool cannot undo a pseudonym. Somebody with the key can only test a guess.
 

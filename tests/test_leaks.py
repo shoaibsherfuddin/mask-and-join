@@ -4,11 +4,13 @@ import base64
 import hashlib
 import json
 import random
+import subprocess
+import sys
 
 import pytest
 
 from mask_and_join import cli
-from mask_and_join.demo import guess
+from mask_and_join.demo import guess, plain_hash
 from mask_and_join.mask import Key, new_case
 
 FIRST = ["mira", "jonas", "tova", "ravi", "signe", "pavel", "imke", "oskar"]
@@ -153,16 +155,66 @@ def test_an_unexpected_crash_says_where_but_not_what(case, monkeypatch, capsys):
     assert not (case / "out").exists()
 
 
+# Presses Ctrl-C at an exact moment: after a real error whose message quotes the value.
+INTERRUPTED = """
+import os, shutil, signal, sys
+from pathlib import Path
+from mask_and_join import cli, mask, policy
+
+def press(then=lambda *_, **__: None):
+    def pressed(*args, **options):
+        os.kill(os.getpid(), signal.SIGINT)
+        return then(*args, **options)
+    return pressed
+
+class Refused(policy.Refused):
+    __init__ = press()
+
+def broken(*_):
+    raise RuntimeError("could not handle mira.elm@example.org")
+
+{moment}
+sys.exit(cli.main(sys.argv[1:]))
+"""
+
+
+@pytest.mark.parametrize(
+    "moment",
+    [
+        "policy.Refused = Refused",
+        "policy.Refused = Refused; shutil.rmtree = press(shutil.rmtree)",
+        "policy.Refused = Refused; cli.print = press(print)",
+        "cli.mask_files = broken; cli.print = press(print)",
+        "Path.rename = press(Path.rename)",
+    ],
+    ids=["value", "and again while cleaning up", "and again at the end", "crash", "last step"],
+)
+def test_ctrl_c_says_nothing_and_leaves_nothing(case, moment):
+    (case / "log").write_text('{"t": "mira.elm@example.org"}\n')
+    code = INTERRUPTED.format(moment=moment)
+    done = subprocess.run(
+        [sys.executable, "-c", code, *arguments(case, case / "log")], capture_output=True, text=True
+    )
+    assert_clean(done.stdout + done.stderr, {"mira.elm@example.org"})
+    assert (done.returncode, done.stdout, done.stderr) == (130, "", "interrupted\n")
+    assert sorted(p.name for p in case.iterdir()) == ["case", "log", "policy.toml"]
+
+
 def test_a_plain_hash_can_be_guessed_and_a_keyed_one_cannot():
     staff = [f"{f}.{n}@example.org" for f in FIRST for n in LAST]
-    hashed = {hashlib.sha256(s.encode()).hexdigest() for s in staff[:20]}
-    assert guess(hashed, staff) == 20
-    key = Key(b"k" * 32)
-    assert guess({key.pseudonym("email", s) for s in staff[:20]}, staff) == 0
+    assert guess({plain_hash(s) for s in staff[:20]}, staff, plain_hash) == 20
+    owner = Key(b"k" * 32)
+    names = {owner.pseudonym("email", s) for s in staff[:20]}
+    # The guesser knows this program, and so the format of the names. Only the key is missing.
+    for stranger in (Key(b""), Key(bytes(32)), Key(b"x" * 32)):
+        assert guess(names, staff, lambda s, key=stranger: key.pseudonym("email", s)) == 0
+    assert guess(names, staff, lambda s: owner.pseudonym("email", s)) == 20
 
 
 def test_demo_runs(capsys):
     assert cli.main(["demo"]) == 0
     text = capsys.readouterr().out
     assert "quarantine" in text
+    for guessed in ("2 of 2 plain SHA", "0 of 3 names from this tool, without", "3 of 3 names"):
+        assert guessed in text
     assert_clean(text, {"mira.elm@example.org", "tova.birch@example.org", "203.0.113.50"})

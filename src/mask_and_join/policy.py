@@ -6,6 +6,7 @@ field name from the policy and a fixed reason.
 
 import ipaddress
 import json
+import math
 import re
 import tomllib
 from collections.abc import Callable
@@ -161,7 +162,11 @@ class Source:
                 name = field.name
                 value: Any = record
                 for step in field.path:
-                    value = value.get(step) if isinstance(value, dict) else None
+                    if value is None:
+                        break
+                    if not isinstance(value, dict):
+                        raise Refused("not inside an object")
+                    value = value.get(step)
                 if value is not None:
                     row[name] = field.convert(value, key)
                 elif not field.optional:
@@ -189,9 +194,12 @@ def parse_field(where: str, name: str, given: object) -> Field:
     ):
         raise PolicyError(f"{where}: `values` must list the texts that may leave")
     if kind == "number" and not (
-        {"min", "max"} <= given.keys() and is_number(low) and is_number(high) and low <= high
+        {"min", "max"} <= given.keys()
+        and is_number(low)
+        and is_number(high)
+        and -math.inf < low <= high < math.inf
     ):
-        raise PolicyError(f"{where}: a number needs min and max")
+        raise PolicyError(f"{where}: a number needs min and max, both finite")
     return Field(name, tuple(given["from"].split(".")), kind, optional, tuple(values), low, high)
 
 
